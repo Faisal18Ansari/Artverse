@@ -23,16 +23,6 @@ public class Bid {
     @ManyToOne
     @JoinColumn(name = "user_id")
     private User user;
-    @Column(name = "is_withdrawn")
-    private Boolean isWithdrawn = false;
-
-    public Boolean getIsWithdrawn() {
-        return isWithdrawn;
-    }
-
-    public void setIsWithdrawn(Boolean isWithdrawn) {
-        this.isWithdrawn = isWithdrawn;
-    }
 
     public Bid() {
     }

@@ -65,11 +65,21 @@ public class HomeController {
         model.addAttribute("auction", auction);
         model.addAttribute("recentBids", recentBids);
 
+        // FIX 9.3: if someone lands directly on an already-ended auction
+        // (bookmark, shared link, back button), flag it so the page can show
+        // the ended-modal immediately on load instead of waiting up to 3
+        // seconds for the first poll to catch it.
+        model.addAttribute("alreadyEnded", "ENDED".equals(auction.getStatus()));
+
         if (principal != null) {
             User user = userService.findByUsername(principal.getName());
             Wallet wallet = walletService.getOrCreateWallet(user.getId().intValue());
             model.addAttribute("wallet", wallet);
             model.addAttribute("availableBalance", wallet.getAvailableBalance());
+
+            boolean isWinner = auction.getWinnerId() != null
+                    && auction.getWinnerId().equals(user.getId());
+            model.addAttribute("isWinnerOfEnded", isWinner);
         }
 
         return "bidnow";

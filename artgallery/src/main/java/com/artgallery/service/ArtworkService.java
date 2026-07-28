@@ -3,6 +3,7 @@ package com.artgallery.service;
 import com.artgallery.model.Artwork;
 import com.artgallery.repository.ArtworkRepository;
 import org.springframework.stereotype.Service;
+import com.artgallery.exception.ResourceNotFoundException;
 
 import java.util.List;
 
@@ -37,7 +38,9 @@ public class ArtworkService {
 
     public Artwork getArtworkById(Long id) {
         return artworkRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Artwork not found with id: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Artwork not found with id: " + id));
     }
-
+    public com.artgallery.repository.ArtworkRepository getRepository() {
+        return artworkRepository;
+    }
 }

@@ -23,10 +23,16 @@ public class CollectionService {
         this.artworkRepository = artworkRepository;
     }
 
-    public List<CollectionItem> getMyCollection(Long userId, String category, String q, String sort) {
-        List<CollectionItem> items = collectionRepository.findByUserIdOrderByIdDesc(userId);
 
-        // attach artwork info for UI cards
+    // FIX 7.3: category/search filtering now happens in the DB query
+    // (findFiltered), not by fetching every collection item for a user and
+    // filtering in Java afterward. Sort remains in-memory deliberately (see
+    // repository method comment) — the filtered result set is already scoped
+    // to one user's collection, which is small even at scale, so sorting
+    // that in Java costs nothing and keeps the query itself simpler.
+    public List<CollectionItem> getMyCollection(Long userId, String category, String q, String sort) {
+        List<CollectionItem> items = collectionRepository.findFiltered(userId, category, q);
+
         List<Long> artworkIds = items.stream()
                 .map(CollectionItem::getArtworkId)
                 .filter(id -> id != null)
@@ -38,29 +44,6 @@ public class CollectionService {
 
         items.forEach(i -> i.setArtwork(artMap.get(i.getArtworkId())));
 
-        // filter: category
-        if (category != null && !category.isBlank()) {
-            items = items.stream()
-                    .filter(i -> i.getArtwork() != null)
-                    .filter(i -> i.getArtwork().getCategory() != null)
-                    .filter(i -> i.getArtwork().getCategory().equalsIgnoreCase(category))
-                    .toList();
-        }
-
-        // filter: search q (title/artist)
-        if (q != null && !q.isBlank()) {
-            String qq = q.toLowerCase();
-            items = items.stream()
-                    .filter(i -> i.getArtwork() != null)
-                    .filter(i -> {
-                        String t = i.getArtwork().getTitle() == null ? "" : i.getArtwork().getTitle().toLowerCase();
-                        String a = i.getArtwork().getArtistName() == null ? "" : i.getArtwork().getArtistName().toLowerCase();
-                        return t.contains(qq) || a.contains(qq);
-                    })
-                    .toList();
-        }
-
-        // sort
         if (sort == null || sort.isBlank() || "latest".equalsIgnoreCase(sort)) {
             items = items.stream()
                     .sorted(Comparator.comparing(CollectionItem::getId).reversed())

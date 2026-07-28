@@ -6,6 +6,7 @@ import com.artgallery.repository.UserRepository;
 import com.artgallery.service.CollectionService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.artgallery.exception.ResourceNotFoundException;
 
 import java.security.Principal;
 import java.util.List;
@@ -39,7 +40,7 @@ public class CollectionApiController {
         }
 
         User user = userRepository.findByUsername(principal.getName())
-                .orElseThrow(() -> new RuntimeException("Logged in user not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Logged in user not found"));
 
         List<CollectionItem> items = collectionService.getMyCollection(user.getId(), category, q, sort);
 

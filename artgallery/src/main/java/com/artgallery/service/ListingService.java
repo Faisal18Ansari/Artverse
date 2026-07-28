@@ -10,6 +10,7 @@ import com.artgallery.repository.BidRepository;
 import com.artgallery.repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.artgallery.exception.ResourceNotFoundException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -36,7 +37,7 @@ public class ListingService {
     @Transactional
     public void createListing(String username, ListingForm form) {
         User user = userRepository.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         Artwork artwork = new Artwork();
         artwork.setTitle(form.getTitle());

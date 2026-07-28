@@ -31,9 +31,15 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public String registerSubmit(@ModelAttribute User user) {
-        service.registerUser(user);
-        return "redirect:/login";
-
+    public String registerSubmit(@ModelAttribute User user,
+                                 org.springframework.web.servlet.mvc.support.RedirectAttributes redirectAttributes) {
+        try {
+            service.registerUser(user);
+            return "redirect:/login";
+        } catch (IllegalArgumentException e) {
+            redirectAttributes.addFlashAttribute("registerError", e.getMessage());
+            redirectAttributes.addFlashAttribute("user", user);
+            return "redirect:/register";
+        }
     }
 }

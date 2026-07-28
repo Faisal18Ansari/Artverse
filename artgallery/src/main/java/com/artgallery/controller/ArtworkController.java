@@ -1,13 +1,9 @@
 package com.artgallery.controller;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.bind.annotation.*;
 import com.artgallery.model.Artwork;
 import com.artgallery.service.ArtworkService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 
 import java.util.Collections;
 import java.util.List;
@@ -19,9 +15,11 @@ public class ArtworkController {
 
 
     private final ArtworkService artworkService;
+    private final com.artgallery.service.ArtistService artistService;
 
-    public ArtworkController(ArtworkService artworkService) {
+    public ArtworkController(ArtworkService artworkService, com.artgallery.service.ArtistService artistService) {
         this.artworkService = artworkService;
+        this.artistService = artistService;
     }
 
     @GetMapping
@@ -66,6 +64,16 @@ public class ArtworkController {
         }
 
         return "artworks";
+    }
+    // TEMPORARY — remove this endpoint after the 5.3 backfill has been run
+    // once and verified. Not a permanent API surface. Protected by @PreAuthorize
+    // now that 1.3 gives us real RBAC — only an ADMIN-role account can trigger
+    // this, since it mutates every artwork row in the table.
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
+    @PostMapping("/admin/backfill-artist-ids")
+    @ResponseBody
+    public java.util.Map<String, Integer> backfillArtistIds() {
+        return artistService.backfillArtistIds(artworkService.getRepository());
     }
     @GetMapping("/api/{id}")
     @ResponseBody
