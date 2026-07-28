@@ -20,10 +20,19 @@ public class CustomUserDetailsService implements UserDetailsService {
                 .orElseGet(() -> repo.findByEmail(username)
                         .orElseThrow(() -> new UsernameNotFoundException("User not found")));
 
+        if (Boolean.TRUE.equals(user.getIsBot())) {
+            throw new UsernameNotFoundException("Account not available for login");
+        }
+
+        // FIX 1.3: was hardcoded .roles("USER") for every account regardless
+        // of actual privilege level. Now reads the real role column, with a
+        // null-safe fallback to "USER" for any row that somehow has a null
+        String role = (user.getRole() == null || user.getRole().isBlank()) ? "USER" : user.getRole();
+
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getUsername())
                 .password(user.getPassword())
-                .roles("USER")
+                .roles(role)
                 .build();
     }
 }

@@ -12,7 +12,13 @@ public class User {
     private Long id;
 
     private String username;
+
+    // FIX 1.4: DB-level uniqueness constraint. This is the actual guarantee —
+    // even if the app-level check in UserService race-conditions under
+    // concurrent signups, the DB itself will reject the second insert.
+    @Column(unique = true, nullable = false)
     private String email;
+
     private String password;
 
     @Column(name = "first_name")
@@ -26,6 +32,17 @@ public class User {
 
     @Column(name = "is_active")
     private Boolean isActive;
+
+    // FIX 1.3: every user was hardcoded to ROLE_USER in CustomUserDetailsService
+    // with no way to grant admin access. Defaults to "USER" so every EXISTING
+    // row (via ddl-auto=update's default-value backfill) and every new
+    // registration is unaffected — nobody gets silently promoted or locked
+    // out by this migration.
+    @Column(name = "role")
+    private String role = "USER";
+
+    public String getRole() { return role; }
+    public void setRole(String role) { this.role = role; }
 
     // ---------------- BOT FIELDS ----------------
     @Column(name = "is_bot")
