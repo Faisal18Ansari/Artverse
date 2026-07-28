@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8" />
     <title>Live Auctions | Artverse</title>
-    <link rel="stylesheet" href="/css/artverse.css">
-
+    <link rel="stylesheet" th:href="@{/css/artverse.css}">
+    <script th:src="@{/js/menu.js}" defer></script>
 </head>
 <script>
     function startCountdowns() {
@@ -149,11 +149,11 @@
                     Not Started
                 </button>
 
-                <button class="btn-secondary"
-                        th:if="${auction.status == 'ENDED'}"
-                        disabled>
-                    Closed
-                </button>
+                <a class="btn-secondary"
+                   th:if="${auction.status == 'ENDED'}"
+                   th:href="@{/auction/{id}(id=${auction.id})}">
+                    View Result
+                </a>
             </div>
             </div>
         </div>
@@ -189,7 +189,6 @@
 
 
 <footer th:replace="~{fragments/footer :: siteFooter}"></footer>
-<script src="/js/menu.js"></script>
 
 </body>
 </html>

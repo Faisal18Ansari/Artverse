@@ -746,15 +746,19 @@ body { background: var(--bg); color: var(--text); }
 }
 
 .detail-price {
-    font-size: 42px;
+    font-size: clamp(20px, 2.2vw, 34px);
     font-weight: 800;
     color: #ef9b63;
+     line-height: 1.15;
+     white-space: normal;
 }
 
 .detail-side-value {
-    font-size: 24px;
+    font-size: clamp(14px, 1.4vw, 20px);
     font-weight: 700;
     color: #222;
+    line-height: 1.2;
+    white-space: normal;
 }
 
 .detail-info-card,
@@ -795,6 +799,12 @@ body { background: var(--bg); color: var(--text); }
     display: flex;
     flex-direction: column;
     gap: 12px;
+}
+/* FIX: closed-auction read-only bid form state */
+.bid-form-disabled input,
+.bid-form-disabled button {
+    opacity: 0.5;
+    cursor: not-allowed;
 }
 
 .bid-form input {
@@ -1154,4 +1164,243 @@ body { background: var(--bg); color: var(--text); }
 
 .auction-heading {
     margin: 15px 0 18px;
+}
+/* =============================
+   BID NOW / AUCTION DETAIL PAGE FIX
+   ============================= */
+
+.auction-detail-page {
+    padding: 40px 70px;
+    background: #fff7f2;
+}
+
+.auction-detail-grid {
+    display: grid;
+    grid-template-columns: 360px 1fr 320px;
+    gap: 32px;
+    align-items: start;
+}
+
+.detail-image-card,
+.detail-price-panel,
+.detail-info-card,
+.detail-story-card,
+.bid-panel,
+.activity-panel {
+    background: #fff;
+    border-radius: 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.06);
+}
+
+.detail-image-card {
+    padding: 18px;
+}
+
+.detail-main-image {
+    width: 100%;
+    height: 430px;
+    object-fit: cover;
+    border-radius: 20px;
+    display: block;
+}
+
+.detail-badges {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.detail-pill {
+    display: inline-block;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #fff1e7;
+    color: #e78d55;
+    font-size: 13px;
+    font-weight: 800;
+}
+
+.detail-pill.soft {
+    background: #f4f4f4;
+    color: #222;
+}
+
+.detail-title {
+    font-size: 46px;
+    line-height: 1.1;
+    font-weight: 900;
+    margin-bottom: 12px;
+    color: #1f1f1f;
+}
+
+.detail-artist {
+    font-size: 20px;
+    color: #666;
+    margin-bottom: 18px;
+}
+
+.detail-description {
+    font-size: 16px;
+    color: #666;
+    line-height: 1.6;
+    margin-bottom: 24px;
+}
+
+.detail-price-panel {
+    padding: 26px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 18px;
+    margin-bottom: 24px;
+}
+
+.detail-price-panel > div {
+        min-width: 0;
+        overflow-wrap: break-word;
+        word-break: break-word;
+}
+
+.detail-label {
+    font-size: 12px;
+    text-transform: uppercase;
+    color: #8e8e8e;
+    letter-spacing: 0.8px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.detail-price {
+    font-size: 38px;
+    font-weight: 900;
+    color: #ef9b63;
+}
+
+.detail-side-value {
+    font-size: 22px;
+    font-weight: 900;
+    color: #222;
+}
+
+.detail-info-card,
+.detail-story-card {
+    padding: 28px;
+    margin-bottom: 24px;
+}
+
+.detail-info-card h3,
+.detail-story-card h3,
+.activity-panel h3 {
+    font-size: 28px;
+    margin-bottom: 16px;
+}
+
+.detail-info-list {
+    padding-left: 20px;
+    line-height: 1.9;
+    color: #555;
+}
+
+.detail-story-card p {
+    line-height: 1.8;
+    color: #444;
+}
+
+.bid-panel,
+.activity-panel {
+    padding: 24px;
+    margin-bottom: 24px;
+}
+
+.bid-countdown {
+    font-size: 36px;
+    font-weight: 900;
+    color: #ef9b63;
+    margin: 10px 0 22px;
+}
+
+.bid-form input {
+    width: 100%;
+    padding: 14px 16px;
+    border-radius: 14px;
+    border: 1px solid #ddd;
+    font-size: 16px;
+    margin-bottom: 14px;
+}
+
+.bid-form button {
+    width: 100%;
+    border: none;
+    border-radius: 999px;
+    background: #f6a06a;
+    color: white;
+    padding: 14px;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.activity-item {
+    background: #fff9f5;
+    padding: 14px 16px;
+    border-radius: 14px;
+    margin-bottom: 12px;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.activity-user {
+    font-weight: 800;
+}
+
+.activity-time {
+    color: #888;
+    font-size: 12px;
+}
+
+.activity-amount {
+    color: #ef9b63;
+    font-weight: 900;
+}
+
+@media (max-width: 1200px) {
+    .auction-detail-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .detail-price-panel {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .detail-main-image {
+        height: 360px;
+    }
+}
+/* Fix bid stats overlapping on Bid Now page */
+.detail-price-panel {
+    grid-template-columns: 1.4fr 1fr 1fr 1fr;
+    column-gap: 34px;
+    align-items: start;
+}
+
+.detail-price-panel > div {
+    min-width: 0;
+}
+
+.detail-price {
+    font-size: 34px;
+    line-height: 1.1;
+    white-space: nowrap;
+}
+
+.detail-side-value {
+    font-size: 20px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+@media (max-width: 1300px) {
+    .detail-price-panel {
+        grid-template-columns: repeat(2, 1fr);
+        row-gap: 20px;
+    }
 }

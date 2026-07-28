@@ -22,17 +22,14 @@
   <!-- Right Actions -->
   <div class="actions">
 
-    <!-- Create Listing -->
+    <!-- Create Listing — only shown when logged in, since it's meaningless
+         to an anonymous visitor -->
     <a sec:authorize="isAuthenticated()"
        th:href="@{/account(section='create-listing')}"
        class="btn-primary">+ Create Listing</a>
 
-    <a sec:authorize="isAnonymous()"
-       th:href="@{/login}"
-       class="btn-primary">+ Create Listing</a>
-
-    <!-- Avatar Menu (ALWAYS VISIBLE) -->
-    <div class="avatar-menu">
+    <!-- Avatar Menu — only rendered when authenticated -->
+    <div class="avatar-menu" sec:authorize="isAuthenticated()">
 
       <!-- Avatar Button -->
       <button class="avatar-btn" type="button" aria-label="Open menu">
@@ -41,29 +38,24 @@
 
       <!-- Dropdown -->
       <div class="avatar-dropdown">
+        <a th:href="@{/account(section='profile')}">Profile</a>
+        <a th:href="@{/account(section='wallet')}">Wallet</a>
+        <a th:href="@{/account(section='result')}">Result</a>
+        <a th:href="@{/account(section='shipping')}">Shipping Address</a>
+        <a th:href="@{/account(section='collection')}">My Collection</a>
+        <a th:href="@{/account(section='listings')}">My Listings</a>
 
-        <!-- ✅ Logged IN Menu -->
-        <div sec:authorize="isAuthenticated()">
-          <a th:href="@{/account(section='profile')}">Profile</a>
-          <a th:href="@{/account(section='wallet')}">Wallet</a>
-          <a th:href="@{/account(section='result')}">Result</a>
-          <a th:href="@{/account(section='shipping')}">Shipping Address</a>
-          <a th:href="@{/account(section='collection')}">My Collection</a>
-          <a th:href="@{/account(section='listings')}">My Listings</a>
-
-          <form th:action="@{/logout}" method="post">
-            <button type="submit" class="logout-link">Logout</button>
-          </form>
-        </div>
-
-        <!-- ✅ Logged OUT Menu -->
-        <div sec:authorize="!isAuthenticated()">
-          <a th:href="@{/login}">Login</a>
-          <a th:href="@{/register}">Register</a>
-        </div>
-
+        <form th:action="@{/logout}" method="post">
+          <button type="submit" class="logout-link">Logout</button>
+        </form>
       </div>
     </div>
 
+    <!-- FIX: visible Login button for anonymous visitors, matching the
+         Logout button's visual weight/placement instead of hiding it inside
+         a dropdown nobody would think to click if they're not logged in. -->
+    <a sec:authorize="isAnonymous()"
+       th:href="@{/login}"
+       class="logout-link">Login</a>
   </div>
 </div>

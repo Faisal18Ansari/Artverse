@@ -1,12 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
     <title>ArtVerse - My Account</title>
     <link rel="stylesheet" th:href="@{/css/account.css}">
+    <script th:src="@{/js/account.js}" defer></script>
 </head>
-<body>
+<body th:attr="data-active-section=${activeSection}">
 <header class="top-header">
     <div class="header-left">
         <div class="header-logo">🎨 ArtVerse</div>
@@ -119,7 +120,7 @@
                     <div class="cards-row">
                         <div class="art-card" th:each="a : ${recentPurchases}">
                             <div class="art-image"
-                                 th:style="${a.artworkImageUrl != null} ? 'background-image:url(' + ${a.artworkImageUrl} + ');' : ''">
+                                 th:style="${a.artworkImageUrl != null ? 'background-image:url(' + a.artworkImageUrl + ');' : ''}">
                             </div>
 
                             <div class="art-body">
@@ -148,14 +149,14 @@
                     <div class="cards-row">
                         <div class="art-card" th:each="a : ${activeListings}">
                             <div class="art-image"
-                                 th:style="${a.artworkImageUrl != null} ? 'background-image:url(' + ${a.artworkImageUrl} + ');' : ''">
+                                 th:style="${a.artworkImageUrl != null ? 'background-image:url(' + a.artworkImageUrl + ');' : ''}">
                             </div>
 
                             <div class="art-body">
                                 <div class="art-title" th:text="${a.artworkTitle}">Artwork Title</div>
 
                                 <div class="art-meta"
-                                     th:text="${a.currentBid != null} ? 'Current Highest Bid: ₹ ' + ${a.currentBid} : 'Waiting for bids'">
+                                     th:text="${a.currentBid != null ? 'Current Highest Bid: ₹ ' + a.currentBid : 'Waiting for bids'}">
                                     Waiting for bids
                                 </div>
 
@@ -175,115 +176,185 @@
         </section>
 
         <!-- WALLET SECTION -->
-            <section id="walletSection" class="content-section">
-                <div class="wallet-page">
+        <section id="walletSection" class="content-section">
+            <div class="wallet-page">
 
-                    <div class="wallet-header">
-                        <div>
-                            <h1>My Wallet</h1>
-                            <p>Manage your AuctionCoins and transaction history</p>
-                        </div>
+                <div class="wallet-header">
+                    <div>
+                        <h1>My Wallet</h1>
+                        <p>Manage your AuctionCoins and transaction history</p>
                     </div>
-
-                    <div class="wallet-balance-banner">
-                        <div class="wallet-balance-left">
-                            <p class="wallet-label">AVAILABLE BALANCE</p>
-                            <h2>
-                                <span th:text="${wallet.balance}">0.00</span> <small>AC</small>
-                            </h2>
-                        </div>
-
-                        <div class="wallet-balance-right">
-                            <div class="wallet-summary-box">
-                                <div class="summary-item">
-                                    <p>TOTAL ADDED</p>
-                                    <h3><span th:text="${totalAdded}">0.00</span> AC</h3>
-                                </div>
-
-                                <div class="summary-divider"></div>
-
-                                <div class="summary-item">
-                                    <p>TOTAL SPENT</p>
-                                    <h3><span th:text="${totalSpent}">0.00</span> AC</h3>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="wallet-middle-grid">
-                        <div class="wallet-card add-money-card">
-                            <h3>Add Money</h3>
-                            <p>Convert INR to AuctionCoins instantly.</p>
-
-                            <form class="wallet-form" th:action="@{/wallet/deposit}" method="post">
-                                <div class="amount-input-box">
-                                    <span class="currency-icon">₹</span>
-                                    <input type="number" name="amount" min="1" step="1" value="5000" placeholder="Enter amount">
-                                </div>
-
-                                <div class="conversion-note">
-                                    Conversion Note: 1 INR = 1 AuctionCoin. No hidden processing fees.
-                                </div>
-
-                                <button type="submit" class="deposit-btn">DEPOSIT MONEY</button>
-                            </form>
-                        </div>
-
-                        <div class="wallet-side-column">
-                            <div class="wallet-card order-summary-card">
-                                <h3>Order Summary</h3>
-                                <div class="summary-row">
-                                    <span>Deposit Amount</span>
-                                    <strong>(auto)</strong>
-                                </div>
-                                <div class="summary-row">
-                                    <span>Gateway Charges</span>
-                                    <strong class="free-text">FREE</strong>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="wallet-history-block">
-                        <div class="history-heading">
-                            <h2>Transaction History</h2>
-                            <p>A detailed log of all your wallet activities</p>
-                        </div>
-
-                        <div class="history-list">
-                            <div class="history-item" th:each="t : ${walletTxns}">
-                                <div class="history-left">
-                                    <div class="history-icon" th:classappend="${t.type == 'DEPOSIT'} ? ' credit' : ' debit'">
-                                        <span th:text="${t.type == 'DEPOSIT'} ? '↙' : '↗'">↙</span>
-                                    </div>
-
-                                    <div class="history-info">
-                                        <h4 th:text="${t.description}">Wallet Top-up</h4>
-                                        <p th:text="${#temporals.format(t.createdAt, 'dd MMM yyyy - hh:mm a')}">date</p>
-                                    </div>
-                                </div>
-
-                                <div class="history-right">
-                                    <h4 th:class="${t.type == 'DEPOSIT'} ? 'credit-text' : 'debit-text'"
-                                        th:text="${t.type == 'DEPOSIT'} ? '+ ' + t.amount + ' AC' : '- ' + t.amount + ' AC'">
-                                        +0 AC
-                                    </h4>
-                                    <span class="txn-status"
-                                          th:classappend="${t.status == 'COMPLETED'} ? ' completed' : ' pending'"
-                                          th:text="${t.status}">
-              COMPLETED
-            </span>
-                                </div>
-                            </div>
-
-                            <div class="empty-history" th:if="${#lists.isEmpty(walletTxns)}">
-                                No transactions yet.
-                            </div>
-                        </div>
-                    </div>
-
                 </div>
-            </section>
+
+                <!-- ✅ Flash: deposit error surfaced from WalletController -->
+                <div th:if="${depositError}"
+                     style="background:#fdeceb; color:#c0392b; border:1px solid #f5c6cb;
+                    border-radius:14px; padding:14px 18px; margin-bottom:16px;
+                    font-weight:700; font-size:14px;">
+                    ⚠️ <span th:text="${depositError}">Error message</span>
+                </div>
+
+                <!-- ✅ Flash: deposit success -->
+                <div th:if="${depositSuccess}"
+                     style="background:#e9f8ea; color:#1a7a3c; border:1px solid #c3e6cb;
+                    border-radius:14px; padding:14px 18px; margin-bottom:16px;
+                    font-weight:700; font-size:14px;">
+                    ✅ <span th:text="${depositSuccess}">Success message</span>
+                </div>
+
+                <div class="wallet-balance-banner">
+                    <div class="wallet-balance-left">
+                        <p class="wallet-label">AVAILABLE BALANCE</p>
+                        <!-- ✅ toPlainString() prevents scientific notation -->
+                        <h2>
+                            <span th:text="${wallet.balance.toPlainString()}">0.00</span>
+                            <small>AC</small>
+                        </h2>
+                    </div>
+
+                    <div class="wallet-balance-right">
+                        <div class="wallet-summary-box">
+                            <div class="summary-item">
+                                <p>TOTAL ADDED</p>
+                                <h3>
+                                    <span th:text="${totalAdded != null ? totalAdded.toPlainString() : '0.00'}">0.00</span>
+                                    AC
+                                </h3>
+                            </div>
+
+                            <div class="summary-divider"></div>
+
+                            <div class="summary-item">
+                                <p>TOTAL SPENT</p>
+                                <h3>
+                                    <span th:text="${totalSpent != null ? totalSpent.toPlainString() : '0.00'}">0.00</span>
+                                    AC
+                                </h3>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wallet-middle-grid">
+                    <div class="wallet-card add-money-card">
+                        <h3>Add Money</h3>
+                        <p>Convert INR to AuctionCoins instantly.</p>
+
+                        <!-- ✅ Wallet limits info banner -->
+                        <div style="background:#fff8f2; border:1px solid #f5d5b8; border-radius:12px;
+                            padding:10px 14px; margin-bottom:16px; font-size:13px; color:#7a5230;">
+                            💡 <strong>Limits:</strong>
+                            Min ₹100 · Max ₹50,000 per deposit · Wallet cap ₹5,00,000
+                        </div>
+
+                        <form class="wallet-form"
+                              id="depositForm"
+                              th:action="@{/wallet/deposit}"
+                              method="post"
+                              onsubmit="return validateDeposit()">
+
+                            <div class="amount-input-box">
+                                <span class="currency-icon">₹</span>
+                                <input type="number"
+                                       id="depositAmount"
+                                       name="amount"
+                                       min="100"
+                                       max="50000"
+                                       step="100"
+                                       value="1000"
+                                       placeholder="Enter amount (₹100 – ₹50,000)"
+                                       required>
+                            </div>
+
+                            <!-- Quick amount buttons -->
+                            <div class="quick-amounts">
+                                <button type="button" class="quick-amount-btn" onclick="setAmount(500)">₹500</button>
+                                <button type="button" class="quick-amount-btn" onclick="setAmount(1000)">₹1,000</button>
+                                <button type="button" class="quick-amount-btn" onclick="setAmount(5000)">₹5,000</button>
+                                <button type="button" class="quick-amount-btn" onclick="setAmount(10000)">₹10,000
+                                </button>
+                                <button type="button" class="quick-amount-btn" onclick="setAmount(50000)">₹50,000
+                                </button>
+                            </div>
+
+                            <!-- Client-side error display -->
+                            <div id="depositClientError"
+                                 style="display:none; background:#fdeceb; color:#c0392b;
+                                border-radius:10px; padding:10px 14px; font-size:13px; font-weight:700;">
+                            </div>
+
+                            <div class="conversion-note">
+                                Conversion Note: 1 INR = 1 AuctionCoin. No hidden processing fees.
+                            </div>
+
+                            <button type="submit" class="deposit-btn">DEPOSIT MONEY</button>
+                        </form>
+                    </div>
+
+                    <div class="wallet-side-column">
+                        <div class="wallet-card order-summary-card">
+                            <h3>Order Summary</h3>
+                            <div class="summary-row">
+                                <span>Deposit Amount</span>
+                                <strong id="summaryAmount">(auto)</strong>
+                            </div>
+                            <div class="summary-row">
+                                <span>Gateway Charges</span>
+                                <strong class="free-text">FREE</strong>
+                            </div>
+<!--                            <div class="summary-row">-->
+<!--                                <span>Wallet Limit</span>-->
+<!--                                <strong>₹5,00,000</strong>-->
+<!--                            </div>-->
+                            <div class="summary-row">
+                                <span>Current Balance</span>
+                                <strong th:text="'₹' + ${wallet.balance.toPlainString()}">₹0</strong>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="wallet-history-block">
+                    <div class="history-heading">
+                        <h2>Transaction History</h2>
+                        <p>A detailed log of all your wallet activities</p>
+                    </div>
+
+                    <div class="history-list">
+                        <div class="history-item" th:each="t : ${walletTxns}">
+                            <div class="history-left">
+                                <div class="history-icon"
+                                     th:classappend="${t.type == 'DEPOSIT' or t.type == 'RELEASE'} ? ' credit' : ' debit'">
+                                    <span th:text="${t.type == 'DEPOSIT' or t.type == 'RELEASE'} ? '↙' : '↗'">↙</span>
+                                </div>
+
+                                <div class="history-info">
+                                    <h4 th:text="${t.description}">Wallet Top-up</h4>
+                                    <p th:text="${#temporals.format(t.createdAt, 'dd MMM yyyy - hh:mm a')}">date</p>
+                                </div>
+                            </div>
+
+                            <div class="history-right">
+                                <h4 th:class="${t.type == 'DEPOSIT' or t.type == 'RELEASE'} ? 'credit-text' : 'debit-text'"
+                                    th:text="${(t.type == 'DEPOSIT' or t.type == 'RELEASE') ? '+ ₹' + t.amount.toPlainString() + ' AC' : '- ₹' + t.amount.toPlainString() + ' AC'}">
+                                    +0 AC
+                                </h4>
+                                <span class="txn-status"
+                                      th:classappend="${t.status == 'COMPLETED'} ? ' completed' : ' pending'"
+                                      th:text="${t.status}">
+                            COMPLETED
+                        </span>
+                            </div>
+                        </div>
+
+                        <div class="empty-history" th:if="${#lists.isEmpty(walletTxns)}">
+                            No transactions yet.
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
 
         <section id="resultSection" class="content-section">
             <div class="result-hero">
@@ -301,7 +372,7 @@
             <div class="result-grid">
                 <div class="result-card" th:each="a : ${resultAuctions}">
                     <div class="result-image"
-                         th:style="${a.artworkImageUrl != null} ? 'background-image:url(' + ${a.artworkImageUrl} + '); background-size:cover; background-position:center;' : ''">
+                         th:style="${a.artworkImageUrl != null ? 'background-image:url(' + a.artworkImageUrl + ');' : ''}">
                         <span class="result-win-badge">Won</span>
                     </div>
 
@@ -321,11 +392,11 @@
                         </div>
 
                         <div class="result-status-line">
-                    <span class="result-status-badge"
-                          th:classappend="${a.resultStatus == 'PAID'} ? ' paid' : (${a.resultStatus == 'EXPIRED'} ? ' expired' : ' pending')"
-                          th:text="${a.resultStatus}">
-                        PAYMENT_PENDING
-                    </span>
+                            <span class="result-status-badge"
+                                th:classappend="${a.resultStatus == 'PAID' ? ' paid' : (a.resultStatus == 'EXPIRED' ? ' expired' : ' pending')}"
+                                th:text="${a.resultStatus}">
+                                PAYMENT_PENDING
+                            </span>
                         </div>
 
                         <div class="result-desc"
@@ -381,7 +452,8 @@
         <section id="checkoutSection" class="content-section">
             <div class="checkout-page" th:if="${checkoutAuction != null}">
                 <div class="checkout-topbar">
-                    <a href="#" onclick="showSection('resultSection'); return false;" class="checkout-back-link">← Back to Result</a>
+                    <a href="#" onclick="showSection('resultSection'); return false;" class="checkout-back-link">← Back
+                        to Result</a>
                     <div class="checkout-order-id">
                         Order for Auction #
                         <span th:text="${checkoutAuction.id}">1</span>
@@ -391,7 +463,7 @@
                 <div class="checkout-grid">
                     <div class="checkout-left">
                         <div class="checkout-art-image"
-                             th:style="${checkoutAuction.artworkImageUrl != null} ? 'background-image:url(' + ${checkoutAuction.artworkImageUrl} + '); background-size:cover; background-position:center;' : ''">
+                             th:style="${checkoutAuction.artworkImageUrl != null ? 'background-image:url(' + checkoutAuction.artworkImageUrl + ');' : ''}">
                         </div>
 
                         <h2 class="checkout-art-title" th:text="${checkoutAuction.artworkTitle}">Artwork</h2>
@@ -443,7 +515,9 @@
                                 <div th:if="${shippingAddress != null}" class="checkout-address-text">
                                     <strong th:text="${shippingAddress.fullName}">Full Name</strong><br>
                                     <span th:text="${shippingAddress.addressLine1}">Address 1</span><br>
-                                    <span th:if="${shippingAddress.addressLine2}" th:text="${shippingAddress.addressLine2}">Address 2</span><br th:if="${shippingAddress.addressLine2}">
+                                    <span th:if="${shippingAddress.addressLine2}"
+                                          th:text="${shippingAddress.addressLine2}">Address 2</span><br
+                                        th:if="${shippingAddress.addressLine2}">
                                     <span th:text="${shippingAddress.city + ', ' + shippingAddress.state}">City, State</span><br>
                                     <span th:text="${shippingAddress.postalCode + ', ' + shippingAddress.country}">Postal, Country</span><br>
                                     <span th:text="${shippingAddress.phone}">Phone</span>
@@ -496,52 +570,61 @@
                         </div>
                     </div>
 
-                    <form th:action="@{/account/shipping/save}" method="post" th:object="${shippingAddress}" class="shipping-form">
+                    <form th:action="@{/account/shipping/save}" method="post" th:object="${shippingAddress}"
+                          class="shipping-form">
                         <input type="hidden" th:field="*{id}">
 
                         <div class="shipping-form-grid two-col">
                             <div class="shipping-form-group">
                                 <label>Full Name</label>
-                                <input type="text" th:field="*{fullName}" placeholder="Enter full name" autocomplete="name" required>
+                                <input type="text" th:field="*{fullName}" placeholder="Enter full name"
+                                       autocomplete="name" required>
                             </div>
 
                             <div class="shipping-form-group">
                                 <label>Phone</label>
-                                <input type="text" th:field="*{phone}" placeholder="Enter phone number" maxlength="15" autocomplete="tel" required>
+                                <input type="text" th:field="*{phone}" placeholder="Enter phone number" maxlength="15"
+                                       autocomplete="tel" required>
                             </div>
                         </div>
 
                         <div class="shipping-form-group">
                             <label>Address Line 1</label>
-                            <input type="text" th:field="*{addressLine1}" placeholder="House no, street, area" autocomplete="address-line1" required>
+                            <input type="text" th:field="*{addressLine1}" placeholder="House no, street, area"
+                                   autocomplete="address-line1" required>
                         </div>
 
                         <div class="shipping-form-group">
                             <label>Address Line 2</label>
-                            <input type="text" th:field="*{addressLine2}" placeholder="Apartment, landmark, optional" autocomplete="address-line2">
+                            <input type="text" th:field="*{addressLine2}" placeholder="Apartment, landmark, optional"
+                                   autocomplete="address-line2">
                         </div>
 
                         <div class="shipping-form-grid two-col">
                             <div class="shipping-form-group">
                                 <label>City</label>
-                                <input type="text" th:field="*{city}" placeholder="Enter city" autocomplete="address-level2" required>
+                                <input type="text" th:field="*{city}" placeholder="Enter city"
+                                       autocomplete="address-level2" required>
                             </div>
 
                             <div class="shipping-form-group">
                                 <label>State</label>
-                                <input type="text" th:field="*{state}" placeholder="Enter state" autocomplete="address-level1" required>
+                                <input type="text" th:field="*{state}" placeholder="Enter state"
+                                       autocomplete="address-level1" required>
                             </div>
                         </div>
 
                         <div class="shipping-form-grid two-col">
                             <div class="shipping-form-group">
                                 <label>Postal Code</label>
-                                <input type="text" th:field="*{postalCode}" placeholder="Enter postal code" maxlength="10" autocomplete="postal-code" required>
+                                <input type="text" th:field="*{postalCode}" placeholder="Enter postal code"
+                                       maxlength="10" autocomplete="postal-code" required>
                             </div>
 
                             <div class="shipping-form-group">
                                 <label>Country</label>
-                                <input type="text" th:field="*{country}" placeholder="Enter country" autocomplete="country-name" required>
+                                <input type="text" th:field="*{country}" placeholder="Enter country"
+                                       autocomplete="country-name" required>
                             </div>
                         </div>
 
@@ -606,7 +689,7 @@
 
                 <div class="collection-actions">
                     <div class="collection-search-wrap">
-                        <input id="collectionSearch" type="text" placeholder="Search collection..." />
+                        <input id="collectionSearch" type="text" placeholder="Search collection..."/>
                     </div>
 
                     <select id="collectionSort">
@@ -624,7 +707,7 @@
                      th:each="item : ${myCollection}">
 
                     <div class="collection-image"
-                         th:style="${item.artwork.imageUrl != null} ? 'background-image:url(' + ${item.artwork.imageUrl} + ');' : ''">
+                         th:style="${item.artwork != null and item.artwork.imageUrl != null ? 'background-image:url(' + item.artwork.imageUrl + ');' : ''}">
                         <span class="owned-badge">Owned</span>
                     </div>
 
@@ -635,7 +718,7 @@
                         <div class="collection-meta">
                             <div>
                                 <small>Acquisition</small>
-                                <strong th:text="${item.pricePaid != null} ? '₹ ' + ${item.pricePaid} : '—'">₹ 0</strong>
+                                <strong th:text="${item.pricePaid != null ? '₹ ' + item.pricePaid : '—'}">₹ 0</strong>
                             </div>
                             <div>
                                 <small>Method</small>
@@ -688,7 +771,7 @@
                 </div>
 
                 <div class="listing-actions">
-                    <input type="text" id="listingSearch" placeholder="Search listings..." />
+                    <input type="text" id="listingSearch" placeholder="Search listings..."/>
                 </div>
             </div>
 
@@ -698,7 +781,7 @@
                      th:attr="data-status=${a.status},data-title=${a.artworkTitle}">
 
                     <div class="listing-image"
-                         th:style="${a.artworkImageUrl != null} ? 'background-image:url(' + ${a.artworkImageUrl} + '); background-size:cover; background-position:center;' : ''">
+                         th:style="${a.artworkImageUrl != null ? 'background-image:url(' + a.artworkImageUrl + ');' : ''}">
                         <span class="listing-status-badge" th:text="${a.status}">LIVE</span>
                     </div>
 
@@ -752,7 +835,8 @@
                     </div>
                 </div>
 
-                <form th:action="@{/account/listings/create}" method="post" th:object="${listingForm}" class="create-listing-form">
+                <form th:action="@{/account/listings/create}" method="post" th:object="${listingForm}"
+                      class="create-listing-form">
                     <div class="create-listing-left">
                         <div class="listing-form-card">
                             <h3>Artwork Information</h3>
@@ -766,14 +850,16 @@
 
                                 <div class="listing-form-group">
                                     <label>Artist Name</label>
-                                    <input type="text" th:field="*{artistName}" placeholder="Enter artist name" required>
+                                    <input type="text" th:field="*{artistName}" placeholder="Enter artist name"
+                                           required>
                                 </div>
                             </div>
 
                             <div class="listing-form-grid two-col">
                                 <div class="listing-form-group">
                                     <label>Category</label>
-                                    <input type="text" th:field="*{category}" placeholder="e.g. Oil Painting, Digital Art" required>
+                                    <input type="text" th:field="*{category}"
+                                           placeholder="e.g. Oil Painting, Digital Art" required>
                                 </div>
 
                                 <div class="listing-form-group">
@@ -801,7 +887,8 @@
 
                             <div class="listing-form-group">
                                 <label>Image URL</label>
-                                <input type="text" th:field="*{imageUrl}" placeholder="Paste artwork image URL" required>
+                                <input type="text" th:field="*{imageUrl}" placeholder="Paste artwork image URL"
+                                       required>
                             </div>
 
                             <div class="listing-form-group">
@@ -820,18 +907,21 @@
                             <div class="listing-form-grid two-col">
                                 <div class="listing-form-group">
                                     <label>Starting Bid (₹)</label>
-                                    <input type="number" step="0.01" th:field="*{startingBid}" placeholder="Enter starting bid" required>
+                                    <input type="number" step="0.01" th:field="*{startingBid}"
+                                           placeholder="Enter starting bid" required>
                                 </div>
 
                                 <div class="listing-form-group">
                                     <label>Bid Increment (₹)</label>
-                                    <input type="number" step="0.01" th:field="*{bidIncrement}" placeholder="Enter bid increment" required>
+                                    <input type="number" step="0.01" th:field="*{bidIncrement}"
+                                           placeholder="Enter bid increment" required>
                                 </div>
                             </div>
 
                             <div class="listing-form-group">
                                 <label>Reserve Price (₹)</label>
-                                <input type="number" step="0.01" th:field="*{reservePrice}" placeholder="Enter reserve price">
+                                <input type="number" step="0.01" th:field="*{reservePrice}"
+                                       placeholder="Enter reserve price">
                             </div>
 
                             <div class="listing-form-grid two-col">
@@ -842,7 +932,8 @@
 
                                 <div class="listing-form-group">
                                     <label>Duration (Days)</label>
-                                    <input type="number" th:field="*{durationDays}" placeholder="e.g. 7" min="1" required>
+                                    <input type="number" th:field="*{durationDays}" placeholder="e.g. 7" min="1"
+                                           required>
                                 </div>
                             </div>
 
@@ -851,7 +942,9 @@
                     </div>
                 </form>
             </div>
-        </section></main></div>
+        </section>
+    </main>
+</div>
 <footer class="main-footer">
     <div class="footer-content">
         <p>© 2026 ArtVerse. All rights reserved.</p>
@@ -872,56 +965,6 @@
         </button>
     </div>
 </div>
-        <script>
-            function showSection(sectionId, clickedButton = null) {
-                const sections = document.querySelectorAll('.content-section');
-                sections.forEach(section => section.classList.remove('active'));
-
-                const target = document.getElementById(sectionId);
-                if (target) target.classList.add('active');
-
-                const buttons = document.querySelectorAll('.nav-btn');
-                buttons.forEach(btn => btn.classList.remove('active'));
-
-                if (clickedButton) {
-                    clickedButton.classList.add('active');
-                } else {
-                    const map = {
-                        profileSection: 0,
-                        walletSection: 1,
-                        resultSection: 2,
-                        collectionSection: 3,
-                        listingSection: 4,
-                        checkoutSection: 2
-                    };
-
-                    const index = map[sectionId];
-                    if (index !== undefined && buttons[index]) {
-                        buttons[index].classList.add('active');
-                    }
-                }
-            }
-
-            function openResultDetailModal(button) {
-                document.getElementById('resultDetailTitle').textContent = button.dataset.title || 'Artwork';
-                document.getElementById('resultDetailArtist').textContent = 'by ' + (button.dataset.artist || 'Unknown');
-                document.getElementById('resultDetailPrice').textContent = '₹ ' + (button.dataset.price || '0');
-                document.getElementById('resultDetailDescription').textContent = button.dataset.description || 'No description available.';
-                document.getElementById('resultDetailTechnique').textContent = button.dataset.technique || '—';
-                document.getElementById('resultDetailYear').textContent = button.dataset.year || '—';
-                document.getElementById('resultDetailSize').textContent = button.dataset.size || '—';
-                document.getElementById('resultDetailOrientation').textContent = button.dataset.orientation || '—';
-
-                const imageBox = document.getElementById('resultDetailImage');
-                imageBox.style.backgroundImage = button.dataset.image ? `url('${button.dataset.image}')` : 'none';
-
-                document.getElementById('resultDetailModal').classList.add('show');
-            }
-
-            function closeResultDetailModal() {
-                document.getElementById('resultDetailModal').classList.remove('show');
-            }
-        </script>
 <script>
     (function () {
       const grid = document.getElementById("collectionGrid");
@@ -1027,101 +1070,143 @@
       });
     })();
 </script>
-        <script th:inline="javascript">
-            document.addEventListener("DOMContentLoaded", function () {
-                const section = [[${activeSection}]];
+<script>
+    (function () {
+      const grid = document.getElementById("listingGrid");
+      const searchInput = document.getElementById("listingSearch");
+      const tabs = document.getElementById("listingTabs");
 
-                if (section === "collection") {
-                    showSection("collectionSection");
-                } else if (section === "wallet") {
-                    showSection("walletSection");
-                } else if (section === "listings") {
-                    showSection("listingSection");
-                } else if (section === "result") {
-                    showSection("resultSection");
-                } else if (section === "checkout") {
-                    showSection("checkoutSection");
-                } else {
-                    showSection("profileSection");
-                }
-            });
-        </script>
+      if (!grid || !searchInput || !tabs) return;
 
-        <script>
-            (function () {
-              const grid = document.getElementById("listingGrid");
-              const searchInput = document.getElementById("listingSearch");
-              const tabs = document.getElementById("listingTabs");
+      let state = { status: "", q: "" };
 
-              if (!grid || !searchInput || !tabs) return;
+      function applyFilter() {
+        const cards = grid.querySelectorAll(".listing-card");
 
-              let state = { status: "", q: "" };
+        cards.forEach(card => {
+          const title = (card.dataset.title || "").toLowerCase();
+          const status = (card.dataset.status || "").toUpperCase();
 
-              function applyFilter() {
-                const cards = grid.querySelectorAll(".listing-card");
+          const matchesStatus = !state.status || status === state.status;
+          const matchesSearch = !state.q || title.includes(state.q);
 
-                cards.forEach(card => {
-                  const title = (card.dataset.title || "").toLowerCase();
-                  const status = (card.dataset.status || "").toUpperCase();
+          card.style.display = (matchesStatus && matchesSearch) ? "" : "none";
+        });
+      }
 
-                  const matchesStatus = !state.status || status === state.status;
-                  const matchesSearch = !state.q || title.includes(state.q);
+      tabs.addEventListener("click", (e) => {
+        const btn = e.target.closest(".listing-tab");
+        if (!btn) return;
 
-                  card.style.display = (matchesStatus && matchesSearch) ? "" : "none";
-                });
-              }
+        tabs.querySelectorAll(".listing-tab").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
 
-              tabs.addEventListener("click", (e) => {
-                const btn = e.target.closest(".listing-tab");
-                if (!btn) return;
+        state.status = btn.dataset.status || "";
+        applyFilter();
+      });
 
-                tabs.querySelectorAll(".listing-tab").forEach(b => b.classList.remove("active"));
-                btn.classList.add("active");
+      searchInput.addEventListener("input", () => {
+        state.q = searchInput.value.trim().toLowerCase();
+        applyFilter();
+      });
+    })();
+</script>
 
-                state.status = btn.dataset.status || "";
-                applyFilter();
-              });
+<script>
+    const MAX_DEPOSIT = 50000;
+    const MIN_DEPOSIT = 100;
 
-              searchInput.addEventListener("input", () => {
-                state.q = searchInput.value.trim().toLowerCase();
-                applyFilter();
-              });
-            })();
-        </script>
+    function setAmount(val) {
+        document.getElementById('depositAmount').value = val;
+        document.getElementById('summaryAmount').textContent = '₹' + val.toLocaleString('en-IN');
+        document.getElementById('depositClientError').style.display = 'none';
 
-        <div id="resultDetailModal" class="result-detail-modal">
-            <div class="result-detail-box">
-                <button type="button" class="result-detail-close" onclick="closeResultDetailModal()">×</button>
+        // Update active button state
+        document.querySelectorAll('.quick-amount-btn').forEach(btn => btn.classList.remove('active'));
+        event.target.classList.add('active');
+    }
 
-                <div class="result-detail-grid">
-                    <div class="result-detail-image" id="resultDetailImage"></div>
+    function validateDeposit() {
+        const input = document.getElementById('depositAmount');
+        const errorBox = document.getElementById('depositClientError');
+        const amount = parseFloat(input.value);
 
-                    <div class="result-detail-content">
-                        <h2 id="resultDetailTitle">Artwork Title</h2>
-                        <p id="resultDetailArtist">by Artist</p>
+        errorBox.style.display = 'none';
 
-                        <div class="result-detail-price-box">
-                            <small>Winning Price</small>
-                            <strong id="resultDetailPrice">₹ 0</strong>
-                        </div>
+        if (!amount || isNaN(amount)) {
+            errorBox.textContent = 'Please enter a valid amount.';
+            errorBox.style.display = 'block';
+            return false;
+        }
 
-                        <div class="result-detail-card">
-                            <h3>About this Artwork</h3>
-                            <ul>
-                                <li><strong>Technique:</strong> <span id="resultDetailTechnique">—</span></li>
-                                <li><strong>Year Made:</strong> <span id="resultDetailYear">—</span></li>
-                                <li><strong>Size Dimension:</strong> <span id="resultDetailSize">—</span></li>
-                                <li><strong>Orientation:</strong> <span id="resultDetailOrientation">—</span></li>
-                            </ul>
-                        </div>
+        if (amount < MIN_DEPOSIT) {
+            errorBox.textContent = 'Minimum deposit is ₹' + MIN_DEPOSIT.toLocaleString('en-IN') + '.';
+            errorBox.style.display = 'block';
+            return false;
+        }
 
-                        <div class="result-detail-card">
-                            <h3>The Artwork Story</h3>
-                            <p id="resultDetailDescription">Description</p>
-                        </div>
-                    </div>
+        if (amount > MAX_DEPOSIT) {
+            errorBox.textContent = 'Maximum deposit per transaction is ₹' + MAX_DEPOSIT.toLocaleString('en-IN') + '.';
+            errorBox.style.display = 'block';
+            return false;
+        }
+
+        // Fractional paise not supported — round down
+        if (!Number.isInteger(amount)) {
+            input.value = Math.floor(amount);
+        }
+
+        return true;
+    }
+
+    // Live summary update on amount input
+    document.addEventListener('DOMContentLoaded', function () {
+        const amountInput = document.getElementById('depositAmount');
+        if (!amountInput) return;
+
+        amountInput.addEventListener('input', function () {
+            const val = parseFloat(this.value);
+            const summaryEl = document.getElementById('summaryAmount');
+            if (summaryEl && val > 0) {
+                summaryEl.textContent = '₹' + Math.min(val, MAX_DEPOSIT).toLocaleString('en-IN');
+            }
+        });
+    });
+</script>
+
+<div id="resultDetailModal" class="result-detail-modal">
+    <div class="result-detail-box">
+        <button type="button" class="result-detail-close" onclick="closeResultDetailModal()">×</button>
+
+        <div class="result-detail-grid">
+            <div class="result-detail-image" id="resultDetailImage"></div>
+
+            <div class="result-detail-content">
+                <h2 id="resultDetailTitle">Artwork Title</h2>
+                <p id="resultDetailArtist">by Artist</p>
+
+                <div class="result-detail-price-box">
+                    <small>Winning Price</small>
+                    <strong id="resultDetailPrice">₹ 0</strong>
+                </div>
+
+                <div class="result-detail-card">
+                    <h3>About this Artwork</h3>
+                    <ul>
+                        <li><strong>Technique:</strong> <span id="resultDetailTechnique">—</span></li>
+                        <li><strong>Year Made:</strong> <span id="resultDetailYear">—</span></li>
+                        <li><strong>Size Dimension:</strong> <span id="resultDetailSize">—</span></li>
+                        <li><strong>Orientation:</strong> <span id="resultDetailOrientation">—</span></li>
+                    </ul>
+                </div>
+
+                <div class="result-detail-card">
+                    <h3>The Artwork Story</h3>
+                    <p id="resultDetailDescription">Description</p>
                 </div>
             </div>
         </div>
+    </div>
+</div>
 </body>
 </html>

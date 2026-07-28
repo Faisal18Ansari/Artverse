@@ -4,8 +4,9 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ArtVerse - Artists</title>
-    <link rel="stylesheet" href="/css/artverse.css">
-    <link rel="stylesheet" href="/css/artists.css">
+    <link rel="stylesheet" th:href="@{/css/artverse.css}">
+    <link rel="stylesheet" th:href="@{/css/artists.css}">
+    <script th:src="@{/js/menu.js}" defer></script>
 </head>
 <body>
 
@@ -78,4 +79,5 @@
 
     <div th:if="${#lists.isEmpty(artists)}" class="no-results">
         No artists found.
-    </
+    </div>
+</section>

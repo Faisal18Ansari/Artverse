@@ -3,7 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <title th:text="${auction.title} + ' | ArtVerse'">Bid Now</title>
-    <link rel="stylesheet" href="/css/artverse.css">
+    <link rel="stylesheet" th:href="@{/css/artverse.css}">
+    <script th:src="@{/js/menu.js}" defer></script>
 </head>
 <body>
 
@@ -104,7 +105,8 @@
                 </div>
 
                 <!-- ✅ AJAX form: no redirect -->
-                <form id="bidForm" th:action="@{/api/bids}" method="post" class="bid-form">
+                <form id="bidForm" th:action="@{/api/bids}" method="post" class="bid-form"
+                      th:classappend="${auction.status == 'ENDED'} ? ' bid-form-disabled' : ''">
                     <input type="hidden" name="auctionId" th:value="${auction.id}">
 
                     <label>Your Bid</label>
@@ -113,12 +115,18 @@
                            type="number"
                            step="0.01"
                            name="amount"
-                           th:attr="min=${auction.currentBid + auction.bidIncrement}"
+                           th:attr="min=${auction.currentBid + auction.bidIncrement},
+                                    disabled=${auction.status == 'ENDED'} ? 'disabled' : null"
                            th:value="${auction.currentBid + auction.bidIncrement}">
 
-                    <button type="submit" class="btn-secondary">Place Bid Now</button>
+                    <button type="submit" class="btn-secondary"
+                            th:disabled="${auction.status == 'ENDED'}"
+                            th:text="${auction.status == 'ENDED'} ? 'Auction Closed' : 'Place Bid Now'">
+                        Place Bid Now
+                    </button>
                 </form>
                 <div id="bidErrorMessage" class="bid-error-message" style="display:none;"></div>
+
             </div>
 
             <!-- LIVE ACTIVITY -->
@@ -163,9 +171,20 @@
         </button>
     </div>
 </div>
-
+<!-- FIX 9.1/9.2: auction ended / win-lose modal -->
+<div id="auctionEndedModal"
+     style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:9999;">
+    <div style="max-width:440px; margin:120px auto; background:#fff; border-radius:18px; padding:26px 22px; box-shadow:0 10px 30px rgba(0,0,0,0.25); text-align:center;">
+        <h3 id="auctionEndedTitle" style="margin-bottom:10px; font-size:22px;">Auction has ended</h3>
+        <p id="auctionEndedText" style="color:#666; margin-bottom:20px; line-height:1.5;"></p>
+        <a href="/auctions"
+           style="display:inline-block; border:none; background:#f28e72; color:#fff; padding:12px 22px; border-radius:12px; text-decoration:none; font-weight:700;">
+            Back to Auctions
+        </a>
+    </div>
+</div>
 <footer th:replace="~{fragments/footer :: siteFooter}"></footer>
-<script>
+<script th:inline="javascript">
     function startCountdowns() {
         const elements = document.querySelectorAll(".countdown");
 
@@ -241,6 +260,16 @@
     document.addEventListener("DOMContentLoaded", () => {
         startCountdowns();
 
+        // FIX 9.3: show the ended-modal immediately if the page loaded
+        // already-ended, instead of waiting for the first 3s poll.
+        const alreadyEnded = /*[[${alreadyEnded}]]*/ false;
+        const isWinnerOfEnded = /*[[${isWinnerOfEnded}]]*/ false;
+        const hasWinner = /*[[${auction.winnerId != null}]]*/ false;
+        if (alreadyEnded) {
+            endedPopupShown = true;
+            lastKnownStatus = "ENDED";
+            showAuctionEndedModal(isWinnerOfEnded, hasWinner);
+        }
         const form = document.getElementById("bidForm");
         if (!form) return;
 
@@ -319,10 +348,63 @@
             document.getElementById("bidSuccessModal").style.display = "block";
         });
 
-        setInterval(() => refreshRecentBids(auctionId), 3000);
+setInterval(() => refreshRecentBids(auctionId), 3000);
+        setInterval(() => checkAuctionStatus(auctionId), 3000);
     });
+
+    // FIX 9.1: "auction ended while you were watching" pop-up.
+    // Tracks the last known status so we only fire the pop-up ONCE, on the
+    // transition into ENDED — not on every single 3-second poll thereafter.
+    let lastKnownStatus = "LIVE";
+    let endedPopupShown = false;
+
+    async function checkAuctionStatus(auctionId) {
+        try {
+            const res = await fetch(`/api/auctions/${auctionId}/status`);
+            if (!res.ok) return;
+
+            const data = await res.json();
+
+            if (data.status === "ENDED" && lastKnownStatus !== "ENDED" && !endedPopupShown) {
+                endedPopupShown = true;
+                showAuctionEndedModal(data.isWinner, data.hasWinner);
+            }
+
+            lastKnownStatus = data.status;
+        } catch (err) {
+            // Silent fail — this is a background poll, not a critical action.
+            // Don't spam the user with network-error toasts for a status check.
+        }
+    }
+
+    // FIX 9.2: win/lose outcome messaging, shown as part of the same modal.
+    function showAuctionEndedModal(isWinner, hasWinner) {
+        const modal = document.getElementById("auctionEndedModal");
+        const titleEl = document.getElementById("auctionEndedTitle");
+        const textEl = document.getElementById("auctionEndedText");
+        if (!modal || !titleEl || !textEl) return;
+
+        if (isWinner) {
+            titleEl.textContent = "🎉 You won this auction!";
+            textEl.textContent = "Check your Result tab to complete payment within 24 hours.";
+        } else if (hasWinner) {
+            titleEl.textContent = "Auction has ended";
+            textEl.textContent = "Better luck next time — another bidder won this item.";
+        } else {
+            titleEl.textContent = "Auction has ended";
+            textEl.textContent = "This auction closed with no winning bid.";
+        }
+
+        modal.style.display = "block";
+
+        // Disable the bid form so nobody tries to bid on a dead auction
+        const bidForm = document.getElementById("bidForm");
+        if (bidForm) {
+            bidForm.querySelectorAll("input, button").forEach(el => el.disabled = true);
+        }
+    }
 </script>
-<script src="/js/menu.js"></script>
+
 
 </body>
 </html>
