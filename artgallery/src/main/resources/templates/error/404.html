@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8" />
+    <title>Not Found | ArtVerse</title>
+    <link rel="stylesheet" th:href="@{/css/artverse.css}">
+</head>
+<body>
+<header class="topbar">
+    <div class="logo">ARTVERSE</div>
+</header>
+<section class="auth-wrapper">
+    <div class="auth-card">
+        <h2>Page Not Found</h2>
+        <p style="color:#777; margin: 16px 0;" th:text="${message}">The item you're looking for doesn't exist.</p>
+        <a href="/" class="btn-primary auth-btn" style="display:inline-block; text-decoration:none; text-align:center;">Back to Home</a>
+    </div>
+</section>
+</body>
+</html>
