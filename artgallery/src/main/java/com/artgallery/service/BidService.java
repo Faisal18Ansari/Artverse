@@ -13,6 +13,9 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.time.ZoneId;
+import com.artgallery.exception.InvalidBidException;
+import com.artgallery.exception.ResourceNotFoundException;
 
 @Service
 public class BidService {
@@ -43,28 +46,49 @@ public class BidService {
     }
 
     private void placeBidInternal(Long auctionId, Double amount, User user, boolean isBot) {
-        Auction auction = auctionRepository.findById(auctionId)
-                .orElseThrow(() -> new RuntimeException("Auction not found"));
+        // FIX 3.1: findByIdForUpdate() takes a row-level PESSIMISTIC_WRITE lock on this
+        // auction row. Any second concurrent call (human or bot) trying to bid on the
+        // SAME auctionId will now block at this line until the first transaction commits
+        // or rolls back — eliminating the read-then-write race on currentBid. This method
+        // is only ever invoked from placeBid()/placeBidFromBot(), both of which are
+        // already @Transactional, so the lock scope is correct — do not call
+        // placeBidInternal() from anywhere that isn't already inside a transaction, or the
+        // lock will not be held and this fix is silently defeated.
+        Auction auction = auctionRepository.findByIdForUpdate(auctionId)
+                .orElseThrow(() -> new ResourceNotFoundException("Auction not found"));
 
-        if (!"LIVE".equalsIgnoreCase(auction.getStatus())) {
-            throw new RuntimeException("Auction is not live");
+        // FIX (stale status bug): auction.getStatus() is the raw DB column, which is
+        // only ever written by AuctionFinalizationService (UPCOMING/LIVE -> ENDED) and
+        // never flipped from UPCOMING -> LIVE once start_time actually passes. Trusting
+        // it here rejected genuinely-live auctions whose start_time had already passed
+        // but whose DB status column was still "UPCOMING" from creation time. Compute
+        // "is this auction live right now" directly from start_time/end_time using the
+        // SAME IST clock every other live-status check in this app already uses
+        // (AuctionService.resolveStatus(), AuctionRepository's :cutoff queries) instead
+        // of trusting stored state.
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
+        boolean isCurrentlyLive =
+                auction.getStartTime() != null && !now.isBefore(auction.getStartTime())
+                        && auction.getEndTime() != null && !now.isAfter(auction.getEndTime());
+
+        if (!isCurrentlyLive) {
+            throw new InvalidBidException("Auction is not live");
         }
-
         if (user == null) {
-            throw new RuntimeException("User is required");
+            throw new InvalidBidException("User is required");
         }
 
         if (amount == null) {
-            throw new RuntimeException("Bid amount is required");
+            throw new InvalidBidException("Bid amount is required");
         }
 
         if (auction.getCurrentBid() == null || auction.getBidIncrement() == null) {
-            throw new RuntimeException("Auction bid values are not properly set");
+            throw new InvalidBidException("Auction bid values are not properly set");
         }
 
         double minimumAllowed = auction.getCurrentBid() + auction.getBidIncrement();
         if (amount < minimumAllowed) {
-            throw new RuntimeException("Bid must be at least ₹" + minimumAllowed);
+            throw new InvalidBidException("Bid must be at least ₹" + minimumAllowed);
         }
 
         Optional<Bid> topBidOpt =
@@ -76,12 +100,16 @@ public class BidService {
             if (topBid.getUser() != null
                     && topBid.getUser().getId() != null
                     && topBid.getUser().getId().equals(user.getId())) {
-                throw new RuntimeException("You are already the highest bidder");
+                throw new InvalidBidException("You are already the highest bidder");
             }
         }
-
+        // release the previous top bidder's hold REGARDLESS of whether the
+        // new bid is from a bot or a human. Only skip HOLDING funds for the bot itself
+        // (bots don't need their own money reserved — see depositForBot/unlimited-style
+        // funding), but releasing whoever they just outbid must always happen.
+        releasePreviousHumanBidderIfAny(auctionId);
         if (!isBot) {
-            handleWalletForHumanBid(auctionId, amount, user);
+            holdNewHumanBidAmount(auctionId, amount, user);
         }
 
         Bid bid = new Bid();
@@ -89,7 +117,6 @@ public class BidService {
         bid.setUser(user);
         bid.setAmount(amount);
         bid.setBidTime(LocalDateTime.now());
-        bid.setIsWithdrawn(false);
         bidRepository.save(bid);
 
         auction.setCurrentBid(amount);
@@ -104,40 +131,43 @@ public class BidService {
             botService.triggerBotReaction(auctionId, user);
         }
     }
-
-    private void handleWalletForHumanBid(Long auctionId, Double amount, User user) {
-        BigDecimal newBidAmount = BigDecimal.valueOf(amount);
-
+    /**
+     * Releases the CURRENT top bidder's held funds, but only if that top bidder is
+     * a real human (bots never had a hold in the first place — nothing to release).
+     * Called BEFORE the new bid is recorded, so "current top bidder" at this point
+     * is genuinely the person about to be outbid.
+     */
+    private void releasePreviousHumanBidderIfAny(Long auctionId) {
         Optional<Bid> topBidOpt =
                 bidRepository.findTop1ByAuction_IdOrderByAmountDescBidTimeDesc(auctionId);
 
-        if (topBidOpt.isPresent()) {
-            Bid topBid = topBidOpt.get();
+        if (topBidOpt.isEmpty()) return;
 
-            if (topBid.getUser() != null) {
-                User previousTopBidder = topBid.getUser();
+        Bid topBid = topBidOpt.get();
+        User previousTopBidder = topBid.getUser();
 
-                if (Boolean.TRUE.equals(previousTopBidder.getIsBot())) {
-                    // If previous top bidder was a bot, only hold current human amount
-                    walletService.holdAmount(user.getId().intValue(), newBidAmount);
-                } else {
-                    // Release previous human top bidder's held amount
-                    walletService.releaseAmount(
-                            previousTopBidder.getId().intValue(),
-                            BigDecimal.valueOf(topBid.getAmount())
-                    );
+        if (previousTopBidder == null) return;
+        if (Boolean.TRUE.equals(previousTopBidder.getIsBot())) return; // bots have no hold to release
 
-                    // Hold current human bidder amount
-                    walletService.holdAmount(user.getId().intValue(), newBidAmount);
-                }
-            } else {
-                walletService.holdAmount(user.getId().intValue(), newBidAmount);
-            }
-        } else {
-            walletService.holdAmount(user.getId().intValue(), newBidAmount);
+        try {
+            walletService.releaseAmount(
+                    previousTopBidder.getId().intValue(),
+                    BigDecimal.valueOf(topBid.getAmount())
+            );
+        } catch (Exception e) {
+            System.out.println("💰 Failed to release previous bidder " + previousTopBidder.getId()
+                    + " on auction " + auctionId + ": " + e.getMessage());
         }
     }
 
+    /**
+     * Holds funds for a new HUMAN bid only. Bots never get funds held against them —
+     * consistent with how depositForBot/BOT_MAX_BALANCE already treat bot money as
+     * unlimited/untracked in the hold sense.
+     */
+    private void holdNewHumanBidAmount(Long auctionId, Double amount, User user) {
+        walletService.holdAmount(user.getId().intValue(), BigDecimal.valueOf(amount));
+    }
     public List<Bid> getRecentBids(Long auctionId) {
         return bidRepository.findTop5ByAuction_IdOrderByBidTimeDesc(auctionId);
     }
@@ -148,7 +178,7 @@ public class BidService {
 
     public double getCurrentBid(Long auctionId) {
         Auction auction = auctionRepository.findById(auctionId)
-                .orElseThrow(() -> new RuntimeException("Auction not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Auction not found"));
         return auction.getCurrentBid();
     }
 }

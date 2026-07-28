@@ -10,6 +10,8 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -59,31 +61,41 @@ public class BotService {
         }
 
         try {
-            // ⏱️ 1.5–2 mins delay
             int delay = 90000 + random.nextInt(30000);
             System.out.println("🤖 Bot may react in " + (delay / 1000) + " sec for auction " + auctionId);
             Thread.sleep(delay);
 
+            System.out.println("🤖 [DEBUG] Woke up after sleep for auction " + auctionId);
+
             Optional<Auction> auctionOpt = auctionRepository.findById(auctionId);
+            System.out.println("🤖 [DEBUG] Auction lookup complete for " + auctionId + " — present: " + auctionOpt.isPresent());
+
             if (auctionOpt.isEmpty()) return;
 
             Auction auction = auctionOpt.get();
-            if (!"LIVE".equalsIgnoreCase(auction.getStatus())) return;
 
-            // 🔥 High response chance
+            if (auction.getEndTime() == null || !java.time.LocalDateTime.now(java.time.ZoneId.of("Asia/Kolkata")).isBefore(auction.getEndTime())) {
+                System.out.println("🤖 Auction " + auctionId + " has actually ended — bot standing down");
+                return;
+            }
+
+            System.out.println("🤖 [DEBUG] Auction " + auctionId + " confirmed live, current_bid=" + auction.getCurrentBid());
+
             if (random.nextInt(100) > 85) {
                 System.out.println("🤖 No bot reacted for auction " + auctionId);
                 return;
             }
 
+            System.out.println("🤖 [DEBUG] Fetching top bid for auction " + auctionId);
             Optional<Bid> topBidOpt =
                     bidRepository.findTop1ByAuction_IdOrderByAmountDescBidTimeDesc(auctionId);
 
             User currentTopBidder = topBidOpt.map(Bid::getUser).orElse(null);
+            System.out.println("🤖 [DEBUG] Top bidder resolved: " + (currentTopBidder != null ? currentTopBidder.getUsername() : "none"));
 
             List<User> bots = userRepository.findByIsBotTrueAndBotActiveTrue();
+            System.out.println("🤖 [DEBUG] Active bots found: " + bots.size());
 
-            // Create bot if none exist
             if (bots.isEmpty()) {
                 User newBot = dynamicBotService.createDynamicBotIfNeeded();
                 ensureBotWallet(newBot);
@@ -92,50 +104,55 @@ public class BotService {
                 System.out.println("🤖 Created bot: " + newBot.getUsername());
             }
 
-            // Ensure wallet for all bots
             for (User bot : bots) {
                 ensureBotWallet(bot);
             }
 
-            List<User> eligibleBots = new ArrayList<>();
+            System.out.println("🤖 [DEBUG] Wallets ensured for " + bots.size() + " bots, checking eligibility");
 
+            List<User> eligibleBots = new ArrayList<>();
             for (User bot : bots) {
                 if (bot.getId() == null) continue;
                 if (bot.getBotMaxBidLimit() == null) continue;
                 if (currentTopBidder != null && bot.getId().equals(currentTopBidder.getId())) continue;
-
                 if (bot.getBotMaxBidLimit() > auction.getCurrentBid()) {
                     eligibleBots.add(bot);
                 }
             }
 
+            System.out.println("🤖 [DEBUG] Eligible bots: " + eligibleBots.size());
+
             if (eligibleBots.isEmpty()) {
-                System.out.println("🤖 No eligible bots for auction " + auctionId);
+                System.out.println("🤖 No eligible bots for auction " + auctionId
+                        + " (current_bid=₹" + auction.getCurrentBid() + "). Bot limits: "
+                        + bots.stream()
+                        .map(b -> b.getUsername() + "=₹" + b.getBotMaxBidLimit())
+                        .collect(java.util.stream.Collectors.joining(", ")));
                 return;
             }
 
             User selectedBot = eligibleBots.get(random.nextInt(eligibleBots.size()));
-
             int jumpSteps = 1 + random.nextInt(3);
             double nextBid = auction.getCurrentBid() + (auction.getBidIncrement() * jumpSteps);
 
             if (nextBid > selectedBot.getBotMaxBidLimit()) return;
 
             bidService.placeBidFromBot(auctionId, nextBid, selectedBot);
+            System.out.println("🤖 Bot " + selectedBot.getUsername() + " placed bid ₹" + nextBid);
 
-            System.out.println("🤖 Bot " + selectedBot.getUsername()
-                    + " placed bid ₹" + nextBid);
-
-            // 🔥 Trigger bidding war
             triggerBiddingWarIfNeeded(auctionId, selectedBot);
 
-        } catch (Exception e) {
-            System.out.println("🤖 Bot error: " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            System.out.println("🚨 Bot thread interrupted for auction " + auctionId);
+        } catch (Throwable t) {
+            // Catching Throwable, not just Exception — catches Errors too (e.g. connection pool exhaustion manifesting oddly)
+            System.out.println("🚨 Bot FAILED for auction " + auctionId + ": " + t.getClass().getName() + " — " + t.getMessage());
+            t.printStackTrace();
         } finally {
             scheduledAuctions.remove(auctionId);
         }
     }
-
     private void triggerBiddingWarIfNeeded(Long auctionId, User previousBot) {
         try {
             if (random.nextInt(100) > 35) return;
@@ -146,7 +163,10 @@ public class BotService {
             if (auctionOpt.isEmpty()) return;
 
             Auction auction = auctionOpt.get();
-            if (!"LIVE".equalsIgnoreCase(auction.getStatus())) return;
+            if (auction.getEndTime() == null || !LocalDateTime.now(ZoneId.of("Asia/Kolkata")).isBefore(auction.getEndTime())) {
+                System.out.println(" Auction " + auctionId + " has actually ended — bot standing down");
+                return;
+            }
 
             List<User> bots = userRepository.findByIsBotTrueAndBotActiveTrue();
             List<User> challengers = new ArrayList<>();
@@ -181,26 +201,13 @@ public class BotService {
         }
     }
 
-    // ✅ FIXED METHOD (NO ERROR NOW)
     private void ensureBotWallet(User bot) {
         if (bot == null || bot.getId() == null) return;
-
         try {
-            // Only top-up if balance is low
-            if (walletService.getAvailableBalance(bot.getId().intValue())
-                    .compareTo(new BigDecimal("1000000")) < 0) {
-
-                walletService.deposit(
-                        bot.getId().intValue(),
-                        new BigDecimal("50000000.00")
-                );
-
-                System.out.println("💰 Bot wallet filled: " + bot.getUsername());
-            }
-
+            walletService.depositForBot(bot.getId().intValue(), new BigDecimal("2000000"));
+            System.out.println("💰 Bot wallet ensured: " + bot.getUsername());
         } catch (Exception e) {
-            System.out.println("💰 Wallet skip for "
-                    + bot.getUsername() + ": " + e.getMessage());
+            System.out.println("💰 Wallet skip for " + bot.getUsername() + ": " + e.getMessage());
         }
     }
 }
