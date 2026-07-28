@@ -9,10 +9,12 @@ import com.artgallery.repository.ArtworkRepository;
 import com.artgallery.repository.BidRepository;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
+import com.artgallery.exception.ResourceNotFoundException;
 
 @Service
 public class AuctionService {
@@ -22,17 +24,20 @@ public class AuctionService {
     private final BidRepository bidRepository;
     private static final ZoneId APP_ZONE = ZoneId.of("Asia/Kolkata");
 
-    // ✅ NEW: to insert auction wins into collections table
+    //  NEW: to insert auction wins into collections table
     private final CollectionService collectionService;
+    private final WalletService walletService;
 
     public AuctionService(AuctionRepository repo,
                           ArtworkRepository artworkRepo,
                           BidRepository bidRepository,
-                          CollectionService collectionService) {
+                          CollectionService collectionService,
+                          WalletService walletService) {
         this.repo = repo;
         this.artworkRepo = artworkRepo;
         this.bidRepository = bidRepository;
         this.collectionService = collectionService;
+        this.walletService = walletService;
     }
 
     private String resolveStatus(Auction auction) {
@@ -49,59 +54,6 @@ public class AuctionService {
         return "LIVE";
     }
 
-    // ✅ PERMANENT FIX:
-    // Do not auto-save status back to DB.
-    // Status should be calculated dynamically from startTime and endTime.
-    /*
-    @Scheduled(fixedRate = 10000)
-    public void updateAuctionStatuses() {
-        List<Auction> all = repo.findAll();
-
-        for (Auction auction : all) {
-            String newStatus = resolveStatus(auction);
-
-            if (!newStatus.equalsIgnoreCase(auction.getStatus())) {
-                auction.setStatus(newStatus);
-
-                if ("ENDED".equalsIgnoreCase(newStatus)) {
-                    finalizeAuctionAndAddToCollection(auction);
-                }
-
-                repo.save(auction);
-            }
-        }
-    }
-    */
-    private void finalizeAuctionAndAddToCollection(Auction auction) {
-        if (auction.getWinnerId() != null) {
-            if (auction.getPaymentStatus() == null || auction.getPaymentStatus().isBlank()) {
-                auction.setPaymentStatus("PENDING");
-            }
-            if (auction.getPaymentDeadline() == null && auction.getEndTime() != null) {
-                auction.setPaymentDeadline(auction.getEndTime().plusHours(24));
-            }
-            repo.save(auction);
-            return;
-        }
-
-        Optional<Bid> topBidOpt =
-                bidRepository.findTop1ByAuction_IdOrderByAmountDescBidTimeDesc(auction.getId());
-
-        if (topBidOpt.isEmpty()) return;
-
-        Bid topBid = topBidOpt.get();
-        if (topBid.getUser() == null) return;
-
-        Long winnerId = topBid.getUser().getId();
-        auction.setWinnerId(winnerId);
-        auction.setPaymentStatus("PENDING");
-
-        if (auction.getEndTime() != null) {
-            auction.setPaymentDeadline(auction.getEndTime().plusHours(24));
-        }
-
-        repo.save(auction);
-    }
 
     public List<String> getAllCategories() {
         return artworkRepo.findDistinctCategories();
@@ -113,7 +65,7 @@ public class AuctionService {
         boolean hasStatus = status != null && !status.isBlank();
         boolean hasCategory = category != null && !category.isBlank();
 
-        // ✅ IMPORTANT FIX:
+        //  IMPORTANT FIX:
         // Always fetch broad data first, then calculate real-time status in Java.
         if (hasCategory) {
             auctions = repo.findByCategory(category);
@@ -123,12 +75,12 @@ public class AuctionService {
 
         attachArtworkInfo(auctions);
 
-        // ✅ status should always match current time, not stale DB value
+        //  status should always match current time, not stale DB value
         for (Auction auction : auctions) {
             auction.setStatus(resolveStatus(auction));
         }
 
-        // ✅ filter by real-time status after dynamic calculation
+        //  filter by real-time status after dynamic calculation
         if (hasStatus) {
             String finalStatus = status.toUpperCase();
 
@@ -154,7 +106,7 @@ public class AuctionService {
 
     public Auction getAuctionById(Long id) {
         Auction auction = repo.findById(id)
-                .orElseThrow(() -> new RuntimeException("Auction not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Auction not found"));
 
         auction.setStatus(resolveStatus(auction));
 
@@ -250,7 +202,10 @@ public class AuctionService {
     }
 
     public List<HeatmapItem> getDynamicHeatmap() {
-        List<Object[]> rows = repo.getLiveAuctionVolumeByCategory();
+        // FIX: explicit IST cutoff instead of DB NOW() — same timezone-drift bug
+        // as the finalizer. Without this the heatmap's "live" volume calc silently
+        // includes/excludes auctions using the DB host's clock instead of the app's.
+        List<Object[]> rows = repo.getLiveAuctionVolumeByCategory(LocalDateTime.now(APP_ZONE));
 
         double totalVolume = 0.0;
         for (Object[] row : rows) {
@@ -296,7 +251,10 @@ public class AuctionService {
         }
     }
     public List<Auction> getResultAuctionsForUser(Long userId) {
-        List<Auction> auctions = repo.findAllWonAuctions(userId);
+        // FIX: explicit IST cutoff — see AuctionRepository comment block. This is the
+        // query behind the Results tab; if left on DB NOW(), a genuinely-won auction
+        // could still be invisible here for up to ~5.5 hours after it actually ended.
+        List<Auction> auctions = repo.findAllWonAuctions(userId, LocalDateTime.now(APP_ZONE));
         attachArtworkInfo(auctions);
 
         for (Auction auction : auctions) {
@@ -308,7 +266,7 @@ public class AuctionService {
 
     public Auction getCheckoutAuction(Long auctionId, Long userId) {
         Auction auction = repo.findWonAuctionByIdAndWinnerId(auctionId, userId)
-                .orElseThrow(() -> new RuntimeException("Result auction not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Result auction not found"));
 
         auction = getAuctionById(auction.getId());
 
@@ -373,6 +331,23 @@ public class AuctionService {
         auction.setPaymentStatus("PAID");
         auction.setPaymentPaidAt(LocalDateTime.now(APP_ZONE));
         repo.save(auction);
+
+        // payment completion must actually move money.
+        // Winning bidder's held amount converts into an actual spend —
+        // release the hold, then deduct the real payable total from balance.
+        Long winnerId = auction.getWinnerId();
+        if (winnerId != null) {
+            double winningBid = auction.getCurrentBid() != null ? auction.getCurrentBid() : 0.0;
+            double shipping = 75.0;
+            double tax = winningBid * 0.08;
+            double totalPayable = winningBid + shipping + tax;
+
+            walletService.completeAuctionPayment(
+                    winnerId.intValue(),
+                    BigDecimal.valueOf(winningBid),   // amount to release from held_balance
+                    BigDecimal.valueOf(totalPayable)  // amount to deduct from balance
+            );
+        }
 
         collectionService.addAuctionWinToCollections(
                 auction.getId(),

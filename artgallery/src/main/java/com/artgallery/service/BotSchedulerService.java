@@ -6,6 +6,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Random;
 
@@ -26,9 +27,13 @@ public class BotSchedulerService {
     // Every 2 minutes check live auctions
     @Scheduled(fixedRate = 120000)
     public void triggerBotsOnLiveAuctions() {
-        System.out.println("🤖 Bot scheduler running at: " + LocalDateTime.now());
+        // FIX: explicit IST cutoff, not DB NOW() and not LocalDateTime.now() (which
+        // silently uses the JVM's default zone, not necessarily IST). Both the log
+        // line and the query below now use the SAME clock the rest of the app trusts.
+        LocalDateTime cutoff = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
+        System.out.println("🤖 Bot scheduler running at: " + cutoff);
 
-        List<Auction> liveAuctions = auctionRepository.findByStatus("LIVE");
+        List<Auction> liveAuctions = auctionRepository.findLiveAuctions(cutoff);
         System.out.println("🤖 Live auctions found: " + liveAuctions.size());
 
         for (Auction auction : liveAuctions) {

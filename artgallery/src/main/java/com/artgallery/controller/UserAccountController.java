@@ -11,15 +11,20 @@ import com.artgallery.repository.BidRepository;
 import com.artgallery.service.*;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
+import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.bind.annotation.RequestParam;
 import java.security.Principal;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import com.artgallery.model.ShippingAddress;
 import com.artgallery.service.ShippingAddressService;
+import jakarta.validation.Valid;
+import org.springframework.validation.BindingResult;
 
 @Controller
 public class UserAccountController {
@@ -86,13 +91,17 @@ public class UserAccountController {
         model.addAttribute("bidsCount", bidsCount);
         model.addAttribute("purchasedCount", purchasedCount);
 
-        List<Auction> recentPurchases = auctionRepository.findRecentWins(user.getId(), 2);
+        // FIX: explicit IST cutoff — see AuctionRepository comment block for why
+        // DB NOW() can't be trusted for these comparisons.
+        LocalDateTime cutoff = LocalDateTime.now(ZoneId.of("Asia/Kolkata"));
+
+        List<Auction> recentPurchases = auctionRepository.findRecentWins(user.getId(), 2, cutoff);
         recentPurchases = recentPurchases.stream()
                 .map(a -> auctionService.getAuctionById(a.getId()))
                 .toList();
         model.addAttribute("recentPurchases", recentPurchases);
 
-        List<Auction> activeListings = auctionRepository.findActiveAuctionsBySellerLimited(user.getId(), 2);
+        List<Auction> activeListings = auctionRepository.findActiveAuctionsBySellerLimited(user.getId(), 2, cutoff);
         activeListings = activeListings.stream()
                 .map(a -> auctionService.getAuctionById(a.getId()))
                 .toList();
@@ -133,11 +142,39 @@ public class UserAccountController {
     }
 
     @PostMapping("/account/listings/create")
-    public String createListing(@ModelAttribute ListingForm listingForm,
+    public String createListing(@Valid @ModelAttribute("listingForm") ListingForm listingForm,
+                                BindingResult bindingResult,
                                 Principal principal,
                                 RedirectAttributes redirectAttributes) {
         if (principal == null) {
             return "redirect:/login";
+        }
+
+        // FIX 5.2: @Valid triggers Bean Validation on every constraint added to
+        // ListingForm above. If ANY field fails, bindingResult.hasErrors() is
+        // true and we never call the service — no bad data ever reaches
+        // createListing()/the DB. We collect every failing field's message
+        // (not just the first one) so the user sees all problems at once
+        // instead of fixing them one at a time across multiple submits.
+        if (bindingResult.hasErrors()) {
+            String errors = bindingResult.getFieldErrors().stream()
+                    .map(err -> err.getField() + ": " + err.getDefaultMessage())
+                    .collect(java.util.stream.Collectors.joining(" | "));
+            redirectAttributes.addFlashAttribute("listingError", errors);
+            redirectAttributes.addFlashAttribute("listingForm", listingForm);
+            return "redirect:/account?section=listings";
+        }
+
+        // FIX 5.2 : durationDays and startDate individually
+        // pass @Min/@Max/@FutureOrPresent, but their COMBINATION can still be
+        // nonsensical in ways Bean Validation can't express on a single field
+        // (e.g. cross-field checks aren't what @NotNull etc. are for). Explicit
+        // guard here catches anything the annotations structurally can't.
+        if (listingForm.getBidIncrement() != null && listingForm.getStartingBid() != null
+                && listingForm.getBidIncrement() > listingForm.getStartingBid()) {
+            redirectAttributes.addFlashAttribute("listingError",
+                    "Bid increment cannot be greater than the starting bid.");
+            return "redirect:/account?section=listings";
         }
 
         try {
@@ -179,25 +216,7 @@ public class UserAccountController {
 
         try {
             User user = userService.findByUsername(principal.getName());
-
-            ShippingAddress existingAddress = shippingAddressService.getByUserId(user.getId());
-
-            if (existingAddress != null) {
-                existingAddress.setFullName(shippingAddress.getFullName());
-                existingAddress.setPhone(shippingAddress.getPhone());
-                existingAddress.setAddressLine1(shippingAddress.getAddressLine1());
-                existingAddress.setAddressLine2(shippingAddress.getAddressLine2());
-                existingAddress.setCity(shippingAddress.getCity());
-                existingAddress.setState(shippingAddress.getState());
-                existingAddress.setPostalCode(shippingAddress.getPostalCode());
-                existingAddress.setCountry(shippingAddress.getCountry());
-
-                shippingAddressService.save(existingAddress);
-            } else {
-                shippingAddress.setUserId(user.getId());
-                shippingAddressService.save(shippingAddress);
-            }
-
+            shippingAddressService.upsert(user.getId(), shippingAddress);
             redirectAttributes.addFlashAttribute("listingSuccess", "Shipping address saved successfully.");
         } catch (Exception e) {
             redirectAttributes.addFlashAttribute("listingError", "Failed to save shipping address.");
