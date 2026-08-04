@@ -1,9 +1,11 @@
 package com.artgallery.service;
 
 import com.artgallery.dto.ListingForm;
+import com.artgallery.model.Artist;
 import com.artgallery.model.Artwork;
 import com.artgallery.model.Auction;
 import com.artgallery.model.User;
+import com.artgallery.repository.ArtistRepository;
 import com.artgallery.repository.ArtworkRepository;
 import com.artgallery.repository.AuctionRepository;
 import com.artgallery.repository.BidRepository;
@@ -24,14 +26,18 @@ public class ListingService {
     private final UserRepository userRepository;
     private final BidRepository bidRepository;
 
+    private final ArtistRepository artistRepository;
+
     public ListingService(ArtworkRepository artworkRepository,
                           AuctionRepository auctionRepository,
                           UserRepository userRepository,
-                          BidRepository bidRepository) {
+                          BidRepository bidRepository,
+                          ArtistRepository artistRepository) {
         this.artworkRepository = artworkRepository;
         this.auctionRepository = auctionRepository;
         this.userRepository = userRepository;
         this.bidRepository = bidRepository;
+        this.artistRepository = artistRepository;
     }
 
     @Transactional
@@ -43,6 +49,8 @@ public class ListingService {
         artwork.setTitle(form.getTitle());
         artwork.setImageUrl(form.getImageUrl());
         artwork.setArtistName(form.getArtistName());
+
+        artwork.setArtist(resolveOrCreateArtist(form.getArtistName()));
         artwork.setDescription(form.getDescription());
         artwork.setCategory(form.getCategory());
         artwork.setTechnique(form.getTechnique());
@@ -119,6 +127,30 @@ public class ListingService {
         return listings;
     }
 
+    private Artist resolveOrCreateArtist(String rawName) {
+        if (rawName == null || rawName.isBlank()) {
+            return null; // matches backfill's "nothing to match against" behavior
+        }
+
+        String trimmedName = rawName.trim();
+
+        Artist match = artistRepository
+                .search(trimmedName, "")
+                .stream()
+                .filter(a -> a.getName() != null && a.getName().equalsIgnoreCase(trimmedName))
+                .findFirst()
+                .orElse(null);
+
+        if (match != null) {
+            return match;
+        }
+
+        Artist newArtist = new Artist();
+        newArtist.setName(trimmedName);
+        newArtist.setBirthYear((short) 0);       // sentinel: unknown, same as backfill
+        newArtist.setNationality("Unknown");       // sentinel: unknown, same as backfill
+        return artistRepository.save(newArtist);
+    }
     private String resolveStatus(LocalDateTime startTime, LocalDateTime endTime) {
         LocalDateTime now = LocalDateTime.now();
 

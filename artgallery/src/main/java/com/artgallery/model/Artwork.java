@@ -80,10 +80,13 @@ public class Artwork {
         return imageUrl;
     }
 
+
     public String getArtistName() {
+        if (artist != null && artist.getName() != null && !artist.getName().isBlank()) {
+            return artist.getName();
+        }
         return artistName;
     }
-
     public String getDescription() {
         return description;
     }
